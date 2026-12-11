@@ -573,7 +573,9 @@ struct ChatStepGroup: Equatable {
             // A clarify reads as its own question card (#394), and cards
             // Hermes showed are part of the reply.
             guard let tool = message.tool else { return false }
-            return tool.name.lowercased() != "clarify" && !RichCard.hasCards(message)
+            return tool.name.lowercased() != "clarify"
+                && !(tool.status == .complete && ToolResultPresentation.quietVoiceGateResult(toolName: tool.name, output: tool.output))
+                && !RichCard.hasCards(message)
         default:
             return false
         }

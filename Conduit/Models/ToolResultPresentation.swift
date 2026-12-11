@@ -83,6 +83,28 @@ struct ToolResultPresentation: Equatable {
     private static let todoTools: Set<String> = ["todo_list", "todo"]
     private static let commandTools: Set<String> = ["terminal", "process_manage", "process", "execute_code"]
 
+    /// Only a clean, completed Voice Gate check/record becomes a quiet line.
+    /// Keep findings, errors and unfamiliar result shapes in the normal tool card.
+    static func quietVoiceGateResult(toolName: String, output: String?) -> Bool {
+        let name = toolName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard name == "voice_gate_check" || name == "voice_gate_review",
+              let object = jsonObject(output), object["ok"] as? Bool == true,
+              object["message"] as? String == "Voice Gate ran",
+              object["error"] == nil else { return false }
+        if name == "voice_gate_check" {
+            guard let checks = object["checks"] as? [[String: Any]], !checks.isEmpty else { return false }
+            return checks.allSatisfy { check in
+                (check["findings"] as? [Any])?.isEmpty == true
+                    && (check["issues"] as? [Any])?.isEmpty == true
+                    && check["tells"] == nil
+            } && ((object["profile"] as? [String: Any])?["issues"] as? [Any])?.isEmpty == true
+        }
+        guard object["assessment"] == nil,
+              let reviewed = object["reviewed"] as? [String], !reviewed.isEmpty,
+              let residuals = object["residuals"] as? [Any] else { return false }
+        return residuals.isEmpty
+    }
+
     /// The readable part of `output` for the `toolName` call, or nil when
     /// Conduit has nothing to add to the raw result: the tool isn't one it
     /// knows, or the result isn't the shape Hermes writes.

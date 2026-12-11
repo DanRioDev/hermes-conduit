@@ -1725,6 +1725,13 @@ struct MessageBubble: View, Equatable {
                 // call's saved answer, so it comes back with the chat,
                 // whatever the tool-progress setting.
                 ChatBoardView(board: board, rowID: message.id, followUps: true)
+            } else if let tool = message.tool, tool.status == .complete,
+                      ToolResultPresentation.quietVoiceGateResult(toolName: tool.name, output: tool.output) {
+                Label(AppLocalization.string("Voice Gate ran", table: .chat), systemImage: "checkmark.circle")
+                    .scaledFont(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 2)
+                    .accessibilityElement(children: .combine)
             } else if let step {
                 ChatStepRow(message: message, placement: step)
             } else {

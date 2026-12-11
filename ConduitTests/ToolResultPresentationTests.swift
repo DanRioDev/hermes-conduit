@@ -12,6 +12,34 @@ import XCTest
 
 final class ToolResultPresentationTests: XCTestCase {
 
+    func testOnlyCleanVoiceGateResultsBecomeQuietLines() {
+        let cleanCheck = #"{"ok":true,"message":"Voice Gate ran","profile":{"issues":[]},"checks":[{"findings":[],"issues":[]}]}"#
+        let cleanRecord = #"{"ok":true,"message":"Voice Gate ran","reviewed":["draft.md"],"residuals":[]}"#
+        XCTAssertTrue(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_check", output: cleanCheck))
+        XCTAssertTrue(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_review", output: cleanRecord))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_check", output: nil))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_vale", output: cleanCheck))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_review", output: #"{"ok":true,"message":"Voice Gate ran","plan":{}}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_check", output: #"{"ok":false,"error":"failed"}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_check", output: #"{"ok":true,"message":"Voice Gate ran","profile":{"issues":[]},"checks":[{"findings":["dash"],"issues":[]}]}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_check", output: #"{"ok":true,"message":"Voice Gate ran","profile":{"issues":["bad config"]},"checks":[{"findings":[],"issues":[]}]}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_review", output: #"{"ok":true,"message":"Voice Gate ran","reviewed":["draft.md"],"residuals":[{"issues":["dash"]}]}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_check", output: #"{"ok":true,"message":"Voice Gate ran","profile":{"issues":[]},"checks":[{"findings":[],"issues":[],"tells":{"em_dashes":[]}}]}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_review", output: #"{"ok":true,"message":"Voice Gate ran","assessment":"reviewed","reviewed":["draft.md"],"residuals":[]}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "voice_gate_check", output: #"{"ok":true,"message":"Voice Gate ran","error":"failed","profile":{"issues":[]},"checks":[{"findings":[],"issues":[]}]}"#))
+        XCTAssertFalse(ToolResultPresentation.quietVoiceGateResult(toolName: "other_tool", output: cleanCheck))
+    }
+
+    func testCleanVoiceGateResultStaysOutOfStepRun() {
+        let result = #"{"ok":true,"message":"Voice Gate ran","profile":{"issues":[]},"checks":[{"findings":[],"issues":[]}]}"#
+        let clean = ChatMessage(id: "gate", role: .tool, content: "", timestamp: "2026-12-11T16:00:00Z",
+                                tool: ToolActivity(name: "voice_gate_check", input: nil, output: result, status: .complete))
+        let running = ChatMessage(id: "running", role: .tool, content: "", timestamp: "2026-12-11T16:00:00Z",
+                                  tool: ToolActivity(name: "voice_gate_check", input: nil, output: nil, status: .running))
+        XCTAssertFalse(ChatStepGroup.isStep(clean))
+        XCTAssertTrue(ChatStepGroup.isStep(running))
+    }
+
     func testATodoResultReadsAsTheWholePlan() throws {
         let output = #"{"todos": [{"id": "1", "content": "Read the logs", "status": "completed"}, {"id": "2", "content": "Fix the parser", "status": "in_progress"}, {"id": "3", "content": "Ship", "status": "pending"}], "summary": {"total": 3}}"#
         // Hermes' current name and its legacy alias.
